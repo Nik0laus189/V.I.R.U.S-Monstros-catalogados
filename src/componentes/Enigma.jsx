@@ -28,13 +28,14 @@ const resumo = (r) => [
 
 export default function Enigma({ a, editando, mudar }) {
   const alternar = useAlternarEnigma(a);
+  const { telaSegura } = useArquivo();
   const { enigma } = a;
   const { aoResolver } = enigma;
   const sis = obterSistema(a.sistema);
   const set = (m, marca) => mudar((x) => ({ ...x, enigma: { ...x.enigma, ...m } }), marca);
   const setR = (m, marca) => set({ aoResolver: { ...aoResolver, ...m } }, marca);
 
-  if (!enigma.existe && !editando) return null;
+  if ((!enigma.existe && !editando) || telaSegura) return null;
   const ativo = enigma.existe && !enigma.resolvido;
   const Icone = ativo ? LockKeyhole : LockKeyholeOpen;
 

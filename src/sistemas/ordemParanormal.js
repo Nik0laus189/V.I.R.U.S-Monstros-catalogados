@@ -32,6 +32,36 @@ const ordemParanormal = {
     { id: 'Medo', cor: '#f2fff4' },
   ],
 
+  // Só para fichas do tipo Agente.
+  recursosAgente: [
+    { id: 'san', nome: 'Sanidade', cor: '#5cc8ff', padrao: 20 },
+    { id: 'pe', nome: 'Esforço (PE)', cor: '#ffb000', padrao: 10 },
+  ],
+  classes: ['Combatente', 'Especialista', 'Ocultista', 'Sobrevivente', 'Mundano'],
+
+  // ----- Wiki -----
+  statusNpc: ['Vivo', 'Desaparecido', 'Corrompido', 'Morto'],
+  atitudes: ['Prestativo', 'Amistoso', 'Indiferente', 'Desconfiado', 'Hostil'],
+  tiposLocal: ['Residência', 'Comércio', 'Hotel', 'Igreja', 'Escola', 'Hospital', 'Fazenda', 'Galpão', 'Subterrâneo', 'Zona rural', 'Covil', 'Base da Ordem'],
+  statusLocal: ['Ativo', 'Abandonado', 'Interditado', 'Em observação', 'Destruído', 'Desaparecido'],
+  niveisRisco: [
+    { nome: 'Seguro', cor: '#4ade80' },
+    { nome: 'Observação', cor: '#39ff14' },
+    { nome: 'Instável', cor: '#ffb000' },
+    { nome: 'Perigoso', cor: '#ff7a2e' },
+    { nome: 'Crítico', cor: '#ff3b3b' },
+  ],
+  membrana: ['Íntegra', 'Oscilando', 'Enfraquecida', 'Rompida'],
+  tiposEvidencia: ['Fita VHS', 'Documento', 'Foto', 'Áudio', 'Artefato', 'Item amaldiçoado', 'Testemunho'],
+  sigilos: [
+    { nome: 'Público', cor: '#4ade80' },
+    { nome: 'Restrito', cor: '#39ff14' },
+    { nome: 'Confidencial', cor: '#ffb000' },
+    { nome: 'Ultrassecreto', cor: '#ff3b3b' },
+  ],
+  statusEvidencia: ['Não encontrada', 'Com os agentes', 'Em análise', 'Analisada', 'Perdida'],
+  tiposEvento: ['Passado', 'Evento', 'Sessão', 'Prazo'],
+
   classificacoes: ['Entidade', 'Aberração', 'Criatura', 'Relíquia', 'Cultista', 'Humano', 'Facção/Organização', 'Animal'],
   tamanhos: ['Pequeno', 'Médio', 'Grande', 'Enorme', 'Colossal'],
   alcances: ['Pessoal', 'Toque', 'Adjacente', 'Curto (9m)', 'Médio (18m)', 'Longo (36m)', 'Extremo (90m)'],

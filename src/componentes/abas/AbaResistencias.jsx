@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Dices, Plus, Search, Trash2 } from 'lucide-react';
 import { derivar, novaPericia } from '../../lib/modelo.js';
 import { sinal } from '../../lib/dados.js';
+import { semAcento } from '../../lib/texto.js';
 import { useArquivo } from '../../estado/ArquivoContext.jsx';
 import { EntradaNumero, Texto, Vazio } from '../ui.jsx';
 import { editorDeLista } from './AbaAcoes.jsx';
@@ -51,8 +52,6 @@ function GradeRD({ a, editando, mudar }) {
     </section>
   );
 }
-
-const semAcento = (t) => t.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 function Pericias({ a, editando, mudar }) {
   const { rolar } = useArquivo();

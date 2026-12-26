@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Swords } from 'lucide-react';
 import { useArquivo } from '../estado/ArquivoContext.jsx';
+import PerfilNpc, { FichaRapida } from './FichaRapida.jsx';
 import Identidade from './Identidade.jsx';
 import Enigma from './Enigma.jsx';
 import StatusCombate from './StatusCombate.jsx';
@@ -16,7 +17,7 @@ const ABAS = [
   { id: 'acoes', nome: 'Ataques e ações', Conteudo: AbaAcoes },
   { id: 'resistencias', nome: 'Resistências e perícias', Conteudo: AbaResistencias },
   { id: 'habilidades', nome: 'Habilidades e rituais', Conteudo: AbaHabilidades },
-  { id: 'condicoes', nome: 'Condições e notas', Conteudo: AbaCondicoes },
+  { id: 'condicoes', nome: 'Condições, vínculos e notas', Conteudo: AbaCondicoes },
 ];
 
 export default function Ficha({ a, editando }) {
@@ -24,6 +25,7 @@ export default function Ficha({ a, editando }) {
   const [aba, setAba] = useState('acoes');
   const mudar = (m, marca) => atualizar(a.id, m, marca);
   const props = { a, editando, mudar };
+  if (a.modoRapido) return <FichaRapida {...props} />;
   const { Conteudo } = ABAS.find((x) => x.id === aba);
 
   const setas = (e) => {
@@ -38,9 +40,10 @@ export default function Ficha({ a, editando }) {
     <div className="grid items-start gap-4 lg:grid-cols-[minmax(340px,5fr)_minmax(0,7fr)]">
       <div className="space-y-4">
         <Identidade {...props} />
-        <Enigma {...props} />
+        {a.tipo !== 'ameaca' && a.tipo !== 'agente' && <PerfilNpc {...props} />}
+        {a.tipo !== 'agente' && <Enigma {...props} />}
         <StatusCombate {...props} />
-        <Presenca {...props} />
+        {a.tipo !== 'agente' && <Presenca {...props} />}
       </div>
       <div className="space-y-4">
       <Atributos {...props} />

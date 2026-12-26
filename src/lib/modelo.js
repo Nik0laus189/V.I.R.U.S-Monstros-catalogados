@@ -10,9 +10,13 @@ export const novaCondicao = (p) => ({ id: novoId(), nome: p.nome, efeito: p.efei
 
 export function novaAmeaca(parcial = {}) {
   const sistema = obterSistema(parcial.sistema);
+  const recursos = Object.fromEntries((sistema.recursosAgente ?? []).map((r) => [r.id, { atual: r.padrao, max: r.padrao }]));
   return {
     id: novoId(),
     sistema: SISTEMA_PADRAO,
+    tipo: 'ameaca',
+    modoRapido: false,
+    fixado: false,
     nome: 'Ameaça sem nome',
     codigo: '',
     classificacao: 'Criatura',
@@ -42,6 +46,8 @@ export function novaAmeaca(parcial = {}) {
     pericias: [],
     habilidades: [],
     condicoes: [],
+    npc: { papel: '', afiliacao: '', status: 'Vivo', atitude: '', motivacao: '', segredo: '', falas: '' },
+    agente: { jogador: '', classe: '', nex: 5, recursos },
     notas: { aparencia: '', comportamento: '', fraquezas: '', ganchos: '' },
     emMesa: false,
     iniciativa: null,
@@ -53,7 +59,7 @@ const obj = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? v : {});
 const num = (v, padrao) => (v !== null && v !== '' && Number.isFinite(Number(v)) ? Number(v) : padrao);
 
 // Só aceita campos conhecidos, com o tipo do molde: um JSON torto não pode quebrar a tela.
-function encaixar(molde, dado) {
+export function encaixar(molde, dado) {
   const saida = {};
   for (const [k, padrao] of Object.entries(molde)) {
     const v = obj(dado)[k];
@@ -67,10 +73,14 @@ function encaixar(molde, dado) {
   return saida;
 }
 
-const lista = (v, molde) => {
+/** Ids viram parte do endereço da página, então só letras, números, _ e -. */
+export const limparId = (id) => String(id).replace(/[^\w-]/g, '_');
+
+export const lista = (v, molde, montar = (x) => encaixar(molde(), x)) => {
   const vistos = new Set();
   return (Array.isArray(v) ? v : []).filter((x) => x && typeof x === 'object').map((x) => {
-    const item = encaixar(molde(), x);
+    const item = montar(x);
+    item.id = limparId(item.id);
     if (vistos.has(item.id)) item.id = novoId();
     vistos.add(item.id);
     return item;
@@ -94,6 +104,7 @@ export function normalizar(bruta) {
     Object.entries(obj(obj(bruta).resistencias)).map(([t, r]) => [t, { rd: Math.max(0, num(obj(r).rd, 0)), estado: ['imune', 'vulneravel'].includes(obj(r).estado) ? r.estado : 'normal' }])
   );
   a.enigma.aoResolver.vulneravelA = a.enigma.aoResolver.vulneravelA.filter((t) => typeof t === 'string');
+  for (const r of Object.values(a.agente.recursos)) { r.max = Math.max(0, r.max); r.atual = Math.min(r.max, Math.max(0, r.atual)); }
   a.iniciativa = num(obj(bruta).iniciativa, null);
   if (!/^(data:image\/|https?:\/\/)/i.test(a.retrato)) a.retrato = '';
   return a;
@@ -103,7 +114,7 @@ export function duplicar(a, existentes) {
   const base = a.nome.replace(/ \(\d+\)$/, '');
   let n = 2;
   while (existentes.some((x) => x.nome === `${base} (${n})`)) n++;
-  return { ...structuredClone(a), id: novoId(), nome: `${base} (${n})`, iniciativa: null };
+  return { ...structuredClone(a), id: novoId(), nome: `${base} (${n})`, fixado: false, ...('iniciativa' in a ? { iniciativa: null } : {}) };
 }
 
 /** Valores efetivos: ficha base + fase + enigma + condições. A ficha original nunca é sobrescrita. */
@@ -180,6 +191,14 @@ export const restaurar = (a) => ({
   fases: a.fases.map((f) => ({ ...f, pvAtual: f.pvMax })),
   enigma: { ...a.enigma, resolvido: false, pvRetirados: 0 },
 });
+
+/** Muda um recurso de agente (Sanidade, PE...) respeitando os limites. */
+export const mudarRecurso = (a, id, mudanca) => {
+  const r = { ...a.agente.recursos[id], ...mudanca };
+  r.max = Math.max(0, r.max);
+  r.atual = Math.max(0, Math.min(r.max, r.atual));
+  return { ...a, agente: { ...a.agente, recursos: { ...a.agente.recursos, [id]: r } } };
+};
 
 export const faixaVD = (sis, vd) => sis.faixasVD.find((f) => vd <= f.ate) ?? sis.faixasVD.at(-1);
 export const corElemento = (sis, id) => sis.elementos.find((e) => e.id === id)?.cor ?? '#7fb08a';

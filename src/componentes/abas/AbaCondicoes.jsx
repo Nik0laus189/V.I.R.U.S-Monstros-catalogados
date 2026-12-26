@@ -1,5 +1,5 @@
 import { derivar, novaCondicao } from '../../lib/modelo.js';
-import { Area } from '../ui.jsx';
+import { Secreto, Vinculos } from '../comuns.jsx';
 import { CondicaoPersonalizada, CondicoesAtivas } from '../Condicoes.jsx';
 import { editorDeLista } from './AbaAcoes.jsx';
 
@@ -9,6 +9,8 @@ const NOTAS = [
   ['fraquezas', 'Fraquezas narrativas'],
   ['ganchos', 'Ganchos de investigação'],
 ];
+
+export { NOTAS };
 
 export default function AbaCondicoes({ a, editando, mudar }) {
   const { sis } = derivar(a);
@@ -30,17 +32,14 @@ export default function AbaCondicoes({ a, editando, mudar }) {
         <CondicaoPersonalizada mudar={mudar} />
       </section>
 
+      <Vinculos tipo="ficha" id={a.id} titulo="Vínculos com a wiki" />
+
       <section>
         <h3 className="mb-2 font-crt text-xl leading-none text-verde">Notas do mestre</h3>
         <div className="grid gap-3 md:grid-cols-2">
-          {NOTAS.map(([k, nome]) => editando
-            ? <Area key={k} rotulo={nome} linhas={4} valor={a.notas[k]} aoMudar={(v) => mudar((x) => ({ ...x, notas: { ...x.notas, [k]: v } }), `nota-${k}`)} />
-            : (
-              <div key={k} className="border border-borda bg-fundo2 p-3">
-                <h4 className="text-[13px] text-oliva">{nome}</h4>
-                <p className="whitespace-pre-line text-sm">{a.notas[k] || 'Sem anotação.'}</p>
-              </div>
-            ))}
+          {NOTAS.map(([k, nome]) => (
+            <Secreto key={k} rotulo={nome} linhas={4} editando={editando} valor={a.notas[k]} aoMudar={(v) => mudar((x) => ({ ...x, notas: { ...x.notas, [k]: v } }), `nota-${k}`)} />
+          ))}
         </div>
       </section>
     </div>

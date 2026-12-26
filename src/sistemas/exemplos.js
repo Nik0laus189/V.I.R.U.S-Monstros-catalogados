@@ -1,4 +1,4 @@
-import { normalizar } from '../lib/modelo.js';
+import { normalizarDados } from '../lib/wiki.js';
 
 const svg = (corpo) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 400" width="400" height="400">${corpo}</svg>`)}`;
 
@@ -142,4 +142,92 @@ const cobrador = {
   emMesa: true,
 };
 
-export const criarExemplos = () => [hospede, cobrador].map(normalizar);
+// Fachada do hotel à noite, com uma única janela acesa.
+const janelas = [0, 1, 2, 3].flatMap((l) => [0, 1, 2, 3, 4].map((c) => `<rect x="${102 + c * 42}" y="${112 + l * 50}" width="24" height="32" fill="${l === 1 && c === 3 ? '#f5f5f5' : '#161616'}" stroke="#666" stroke-width="2"/>`)).join('');
+const IMAGEM_HOTEL = svg(`
+  <defs><linearGradient id="c" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1b1b1b"/><stop offset="1" stop-color="#6a6a6a"/></linearGradient></defs>
+  <rect width="400" height="400" fill="url(#c)"/><circle cx="330" cy="62" r="24" fill="#cfcfcf"/>
+  <path d="M0 330l60-60 30 30V400H0ZM400 330l-60-50-30 30v90h90Z" fill="#121212"/>
+  <path d="M84 92h232v280H84z" fill="#383838"/><path d="M76 80h248v14H76z" fill="#555"/>${janelas}
+  <path d="M132 40h136v36H132z" fill="#111" stroke="#ddd" stroke-width="3"/><text x="200" y="66" text-anchor="middle" font-family="monospace" font-weight="700" font-size="24" fill="#eee">HOTEL</text>
+  <path d="M170 318h60v54h-60z" fill="#0b0b0b" stroke="#888" stroke-width="3"/><path d="M156 310h88v9h-88z" fill="#888"/>
+  <path d="M0 372h400v28H0z" fill="#0d0d0d"/><path d="M170 372h60l40 28H130Z" fill="#999" opacity=".35"/>`);
+
+const IMAGEM_FITA = svg(`
+  <rect width="400" height="400" fill="#2a2a2a"/><path d="M0 270h400v130H0z" fill="#444"/>
+  <rect x="50" y="112" width="300" height="180" rx="8" fill="#0c0c0c" stroke="#777" stroke-width="4"/>
+  <rect x="82" y="134" width="236" height="56" fill="#ddd"/><path d="M96 154h150M96 172h96" stroke="#333" stroke-width="5"/><text x="304" y="178" text-anchor="end" font-family="monospace" font-size="30" font-weight="700" fill="#111">3</text>
+  <rect x="104" y="206" width="192" height="62" rx="6" fill="#222" stroke="#888" stroke-width="3"/>
+  <g fill="#0c0c0c" stroke="#ccc" stroke-width="5"><circle cx="146" cy="237" r="21"/><circle cx="254" cy="237" r="21"/></g><path d="M167 222h66v30h-66z" fill="#555"/>`);
+
+// Recepcionista atrás do balcão, com o quadro de chaves ao fundo.
+const chaves = [0, 1, 2].flatMap((l) => [0, 1, 2, 3, 4, 5, 6].map((c) => `<path d="M${50 + c * 50} ${46 + l * 62}v24m-7 0h14v14h-14z" fill="none" stroke="${l === 1 && c === 5 ? '#fff' : '#777'}" stroke-width="4"/>`)).join('');
+const RETRATO_ZELIA = svg(`
+  <rect width="400" height="400" fill="#2b2b2b"/><path d="M20 20h360v200H20z" fill="#3c3c3c" stroke="#666" stroke-width="4"/>${chaves}
+  <path d="M82 400c0-96 30-126 84-138h68c54 12 84 42 84 138Z" fill="#141414"/><path d="M168 256l32 46 32-46v-22h-64Z" fill="#bcbcbc"/><path d="M150 262l50 62 50-62 14 8-64 84-64-84Z" fill="#ddd"/>
+  <path d="M132 176c-8-76 24-108 68-108s76 32 68 108c-2 30-10 48-22 58H154c-12-10-20-28-22-58Z" fill="#0c0c0c"/>
+  <path d="M154 150c0 60 18 96 46 96s46-36 46-96c-20 4-34-8-42-22-10 14-28 24-50 22Z" fill="#c9c9c9"/>
+  <g fill="none" stroke="#111" stroke-width="5"><circle cx="180" cy="176" r="15"/><circle cx="221" cy="176" r="15"/><path d="M195 176h11M186 222h28"/></g><circle cx="180" cy="176" r="3"/><circle cx="221" cy="176" r="3"/>
+  <path d="M0 340h400v60H0z" fill="#5a5a5a"/><path d="M0 340h400v7H0z" fill="#aaa"/><path d="M296 340c0-26 48-26 48 0Z" fill="#ddd"/><circle cx="320" cy="317" r="5" fill="#fff"/>`);
+
+const zelia = {
+  id: 'exemplo-zelia', tipo: 'npc_aliado', modoRapido: true, fixado: false,
+  retrato: RETRATO_ZELIA,
+  nome: 'Zélia Prates', codigo: 'HTQ-R1', classificacao: 'Humana',
+  npc: {
+    papel: 'Recepcionista do turno da noite', afiliacao: 'Hotel Tiro e Queda', status: 'Vivo', atitude: 'Desconfiado',
+    motivacao: 'Quer proteger os hóspedes sem admitir que sabe o que há no terceiro andar.',
+    segredo: 'Foi ela quem riscou o nome no livro de registros, a pedido dos Almeida.',
+    falas: '"O 307 está em reforma. Está em reforma desde que eu entrei aqui."',
+  },
+  notas: { aparencia: 'Nas câmeras, ela olha para o elevador segundos antes de ele abrir.', comportamento: 'Oferece café para ganhar tempo.', fraquezas: '', ganchos: 'Se confiar no grupo, entrega a chave mestra.' },
+};
+
+export const criarExemplos = () => normalizarDados({
+  fichas: [hospede, cobrador, zelia],
+  locais: [{
+    id: 'exemplo-hotel', nome: 'Hotel Tiro e Queda', codigo: 'SETOR-04', regiao: 'Beira de estrada, interior', tipo: 'Hotel', status: 'Em observação', risco: 3, membrana: 'Enfraquecida', imagem: IMAGEM_HOTEL, fixado: true,
+    descricao: 'Hotel de quatro andares, meio vazio e bem cuidado demais para o movimento que tem. O letreiro nunca apaga. Quem se hospeda dorme bem e acorda sem lembrar do sonho.',
+    notasOcultas: 'O corredor do terceiro andar cresce uma porta por hóspede registrado. A chave mestra abre o 307, mas só pelo lado de dentro.',
+    relatorios: [{
+      id: 'relatorio-1', titulo: 'Primeira vistoria do terceiro andar', sessao: 'Sessão 1', data: '14/06/1996', agentes: 'Equipe de campo',
+      anomalias: 'Portas em número ímpar somam 11 na ida e 13 na volta. Queda de temperatura diante do 307.',
+      texto: 'A recepção negou acesso ao terceiro andar. A equipe subiu pela escada de serviço e contou as portas duas vezes, com resultados diferentes. Do lado de dentro do 307, alguém ditava nomes.',
+      transcricao: '[00:12] Conta de novo.\n[00:31] Treze.\n[00:33] Eram onze.\n[00:58] (voz não identificada) Nome completo, por favor.',
+    }],
+  }],
+  evidencias: [{
+    id: 'exemplo-fita', nome: 'Fita 3: corredor do terceiro andar', codigo: 'EV-003', tipo: 'Fita VHS', sigilo: 'Confidencial', status: 'Com os agentes', data: '14/06/1996', imagem: IMAGEM_FITA,
+    descricao: 'Fita de segurança sem lacre, etiqueta escrita à mão. Duração de 41 minutos, embora a fita seja de 30.',
+    transcricao: '[03:07] A porta do 307 abre sem ninguém tocar.\n[03:09] Um homem alto espera, de frente para a câmera.\n[03:15] Ele diz: "Falta o seu nome no livro."\n[03:16] A imagem congela. O áudio continua.',
+    notasOcultas: 'Se alguém assistir até o fim, o próprio nome aparece no livro de registros na manhã seguinte.',
+  }],
+  eventos: [
+    { id: 'evento-hospede', nome: 'Check-in no quarto 307', tipo: 'Passado', data: '03/1971', descricao: 'Um hóspede assina o livro e nunca faz o check-out.', notasOcultas: 'O nome verdadeiro dele está na página arrancada.' },
+    { id: 'evento-intimacao', nome: 'Os Almeida exigem o hotel', tipo: 'Evento', data: '10/06/1996', descricao: 'Um homem de terno deixa uma intimação na recepção. O papel é mais velho que o prédio.' },
+  ],
+  revelacoes: [{
+    id: 'exemplo-pergunta', pergunta: 'Qual é o nome verdadeiro do hóspede do 307?', resposta: 'Está na página arrancada do livro, guardada na pasta do cobrador dos Almeida.', resolvida: false,
+    pistas: [
+      { id: 'pista-1', texto: 'Na fita, a voz soletra as três primeiras letras.', achada: true, evidenciaId: 'exemplo-fita' },
+      { id: 'pista-2', texto: 'Zélia se confunde e quase diz o nome ao falar do 307.', achada: false, evidenciaId: '' },
+      { id: 'pista-3', texto: 'A marca da caneta ficou na página seguinte do livro de registros.', achada: false, evidenciaId: '' },
+    ],
+  }],
+  relogios: [{ id: 'exemplo-relogio', nome: 'Os Almeida tomam o hotel', segmentos: 6, cheios: 2, consequencia: 'O cobrador volta com reforços e a recepção muda de dono.' }],
+  vinculos: [
+    { id: 'v1', a: 'ficha:exemplo-hospede', b: 'local:exemplo-hotel', rotulo: 'Vive no quarto 307' },
+    { id: 'v2', a: 'ficha:exemplo-zelia', b: 'local:exemplo-hotel', rotulo: 'Trabalha aqui' },
+    { id: 'v3', a: 'ficha:exemplo-cobrador', b: 'local:exemplo-hotel', rotulo: 'Quer tomar o lugar' },
+    { id: 'v4', a: 'evidencia:exemplo-fita', b: 'ficha:exemplo-hospede', rotulo: 'Aparece na gravação' },
+    { id: 'v5', a: 'evidencia:exemplo-fita', b: 'local:exemplo-hotel', rotulo: 'Gravada aqui' },
+    { id: 'v6', a: 'ficha:exemplo-zelia', b: 'ficha:exemplo-cobrador', rotulo: 'Tem medo dele' },
+    { id: 'v7', a: 'evento:evento-hospede', b: 'ficha:exemplo-hospede', rotulo: '' },
+    { id: 'v8', a: 'evento:evento-intimacao', b: 'ficha:exemplo-cobrador', rotulo: '' },
+  ],
+  mural: {
+    'local:exemplo-hotel': { x: 420, y: 190 }, 'ficha:exemplo-hospede': { x: 760, y: 50 }, 'evidencia:exemplo-fita': { x: 790, y: 330 },
+    'ficha:exemplo-zelia': { x: 60, y: 60 }, 'ficha:exemplo-cobrador': { x: 80, y: 360 },
+  },
+  sessao: { numero: 2, titulo: 'O livro de registros', notas: 'Começar com o telefone do quarto tocando às 3h07.\n\nCenas possíveis:\n- Zélia pede ajuda sem dizer por quê\n- O cobrador espera no saguão\n- Mais uma porta no corredor' },
+});

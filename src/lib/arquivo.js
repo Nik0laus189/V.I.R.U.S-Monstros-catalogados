@@ -1,36 +1,57 @@
-import { normalizar } from './modelo.js';
+import { normalizarDados } from './wiki.js';
 
-const CHAVE = 'arquivo-de-ameacas:v1';
+// Mesma chave da primeira versão: as fichas antigas continuam aparecendo.
+export const CHAVE = 'arquivo-de-ameacas:v1';
 
-export function carregar() {
+export function lerSalvo(texto) {
   try {
-    const bruto = JSON.parse(localStorage.getItem(CHAVE));
+    const bruto = JSON.parse(texto);
     if (!bruto || !Array.isArray(bruto.ameacas)) return null;
-    return { ...bruto, ameacas: bruto.ameacas.map(normalizar) };
+    return {
+      dados: normalizarDados(bruto),
+      log: (Array.isArray(bruto.log) ? bruto.log : []).filter((x) => x && x.id && typeof x.titulo === 'string'),
+      vhs: bruto.vhs !== false,
+      telaSegura: bruto.telaSegura === true,
+    };
   } catch {
     return null;
   }
 }
 
-export function salvar(estado) {
+export function carregar() {
+  try { return lerSalvo(localStorage.getItem(CHAVE)); } catch { return null; }
+}
+
+// As fichas continuam gravadas em `ameacas`, o nome usado desde a primeira versão.
+const empacotar = ({ fichas, ...resto }) => ({ ameacas: fichas, ...resto });
+
+export function salvar({ dados, log, vhs, telaSegura }) {
   try {
-    localStorage.setItem(CHAVE, JSON.stringify(estado));
+    const texto = JSON.stringify({ versao: 2, ...empacotar(dados), log, vhs, telaSegura });
+    if (localStorage.getItem(CHAVE) !== texto) localStorage.setItem(CHAVE, texto);
     return true;
   } catch {
     return false;
   }
 }
 
-export const paraJSON = (ameacas) => JSON.stringify({ formato: 'arquivo-de-ameacas', versao: 1, ameacas }, null, 2);
+/** Espaço usado, em MB. Os navegadores guardam textos com 2 bytes por letra e param perto de 10 MB. */
+export function espacoUsado() {
+  try { return ((localStorage.getItem(CHAVE)?.length ?? 0) * 2) / 1048576; } catch { return 0; }
+}
 
-/** Aceita o pacote exportado, uma lista de fichas ou uma ficha só. Lança Error com texto legível. */
+export const paraJSON = (dados) => JSON.stringify({ formato: 'arquivo-de-ameacas', versao: 2, ...empacotar(dados) }, null, 2);
+
+/** Aceita o backup completo, exportações antigas, uma lista de fichas ou uma ficha só. */
 export function lerJSON(texto) {
   let dado;
   try { dado = JSON.parse(texto); } catch { throw new Error('Isto não é um JSON válido. Confira se o texto foi copiado inteiro.'); }
-  const lista = Array.isArray(dado) ? dado : Array.isArray(dado?.ameacas) ? dado.ameacas : [dado];
-  const fichas = lista.filter((x) => x && typeof x === 'object' && typeof x.nome === 'string');
-  if (!fichas.length) throw new Error('Nenhuma ficha de ameaça encontrada neste arquivo.');
-  return fichas.map(normalizar);
+  const pacote = Array.isArray(dado) ? { ameacas: dado }
+    : dado && ['ameacas', 'fichas', 'locais', 'evidencias', 'eventos'].some((k) => Array.isArray(dado[k])) ? dado
+      : typeof dado?.nome === 'string' ? { ameacas: [dado] } : null;
+  const dados = pacote && normalizarDados(pacote);
+  if (!dados || !['fichas', 'locais', 'evidencias', 'eventos', 'revelacoes', 'relogios'].some((k) => dados[k].length)) throw new Error('Nenhum registro encontrado neste arquivo.');
+  return dados;
 }
 
 /** Salva um arquivo. Dentro do claude.ai usa a API da página; fora dele, um link comum. */
@@ -51,7 +72,7 @@ export async function baixar(nome, texto) {
 }
 
 /** Reduz a imagem enviada para caber com folga no localStorage. */
-export async function imagemParaDataURL(arquivo, lado = 560) {
+export async function imagemParaDataURL(arquivo, lado = 640) {
   const url = URL.createObjectURL(arquivo);
   try {
     const img = new Image();

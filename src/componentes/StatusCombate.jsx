@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ArrowRight, HeartPulse, Plus, Shield, Trash2 } from 'lucide-react';
-import { calcularDano, definirPV, derivar, mudarFase, novaFase } from '../lib/modelo.js';
+import { calcularDano, definirPV, derivar, mudarFase, mudarRecurso, novaFase } from '../lib/modelo.js';
 import { sinal } from '../lib/dados.js';
 import { useArquivo } from '../estado/ArquivoContext.jsx';
 import { Area, EntradaNumero, Numero, Painel, Selo, Texto } from './ui.jsx';
@@ -49,6 +49,34 @@ export function BarraPV({ a }) {
   );
 }
 
+/** Sanidade, PE e outros recursos de agentes. */
+export function RecursosAgente({ a, editando }) {
+  const { atualizar } = useArquivo();
+  const { sis } = derivar(a);
+  if (a.tipo !== 'agente') return null;
+  return (
+    <div className="space-y-2">
+      {sis.recursosAgente.map(({ id, nome, cor }) => {
+        const r = a.agente.recursos[id];
+        const set = (m, marca) => atualizar(a.id, (x) => mudarRecurso(x, id, typeof m === 'function' ? m(x.agente.recursos[id]) : m), marca);
+        return (
+          <div key={id}>
+            <div className="flex items-center gap-1.5">
+              <span className="flex-1 text-sm" style={{ color: cor }}>{nome}</span>
+              {[-5, -1, 1].map((n) => <button key={n} className="btn min-h-[34px] w-9 px-0" aria-label={`${nome} ${sinal(n)}`} onClick={() => set((y) => ({ atual: y.atual + n }))}>{sinal(n)}</button>)}
+              <EntradaNumero className="!w-14 text-center" min={0} max={999} valor={r.atual} aoMudar={(v) => set({ atual: v }, `${id}-atual`)} aria-label={`${nome} atual`} />
+              <span className="text-oliva">/</span>
+              {editando ? <EntradaNumero className="!w-14 text-center" min={0} max={999} valor={r.max} aoMudar={(v) => set((y) => ({ max: v, atual: y.atual >= y.max ? v : y.atual }), `${id}-max`)} aria-label={`${nome} máximo`} />
+                : <span className="w-8 font-crt text-2xl leading-none text-oliva">{r.max}</span>}
+            </div>
+            <div className="mt-1 h-2 border border-borda bg-fundo p-px"><div className="h-full" style={{ width: `${r.max ? (r.atual / r.max) * 100 : 0}%`, background: cor }} /></div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 export function AplicarDano({ a }) {
   const { atualizar, registrar } = useArquivo();
   const [valor, setValor] = useState('');
@@ -80,7 +108,7 @@ export function AplicarDano({ a }) {
 }
 
 export function SeletorFase({ a, compacto }) {
-  const { atualizar, registrar } = useArquivo();
+  const { atualizar, registrar, telaSegura } = useArquivo();
   const { fase, proximaFase } = derivar(a);
   if (a.fases.length < 2) return null;
   const ir = (i) => {
@@ -96,7 +124,7 @@ export function SeletorFase({ a, compacto }) {
             className={`btn min-h-[34px] flex-1 px-2 ${i === a.faseAtual ? (i ? 'border-ambar bg-ambar/10 text-ambar' : 'border-fosforo text-fosforo') : 'font-normal'}`}>{f.nome}</button>
         ))}
       </div>
-      {!compacto && fase.descricao && <p className="text-[13px] text-oliva">{fase.descricao}</p>}
+      {!compacto && !telaSegura && fase.descricao && <p className="text-[13px] text-oliva">{fase.descricao}</p>}
       {fase.pvAtual === 0 && proximaFase && (
         <button className="btn surge min-h-[44px] w-full border-ambar bg-ambar text-fundo hover:!text-fundo" onClick={() => ir(a.faseAtual + 1)}>
           Iniciar {proximaFase.nome} <ArrowRight size={16} />
@@ -160,6 +188,7 @@ export default function StatusCombate({ a, editando, mudar }) {
         <SeletorFase a={a} />
         <BarraPV a={a} />
         <AplicarDano a={a} />
+        <RecursosAgente a={a} editando={editando} />
         <Defesa a={a} />
         {editando ? (
           <div className="grid grid-cols-2 gap-3">

@@ -6,9 +6,9 @@ import { rolarLivre } from '../lib/dados.js';
 const CORES = { critico: '#ffb000', falha: '#ff3b3b', alerta: '#ffb000' };
 
 export function Entrada({ e, destaque }) {
-  const { rolar, ameacas } = useArquivo();
+  const { rolar, fichas } = useArquivo();
   const cor = CORES[e.destaque] ?? (e.tipo === 'erro' || e.tipo === 'sofrido' ? '#ff3b3b' : '#39ff14');
-  const alvo = e.seguinte && ameacas.find((a) => a.id === e.seguinte.ameacaId);
+  const alvo = e.seguinte && fichas.find((a) => a.id === e.seguinte.ameacaId);
   return (
     <div className={`border-l-2 py-2 pl-3 pr-2 ${destaque ? 'bg-painel2' : ''}`} style={{ borderColor: cor }}>
       <div className="flex items-start justify-between gap-3">

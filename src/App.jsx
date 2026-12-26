@@ -1,14 +1,24 @@
 import { useEffect, useRef, useState } from 'react';
-import { Plus, X } from 'lucide-react';
+import { X } from 'lucide-react';
 import { useArquivo } from './estado/ArquivoContext.jsx';
+import { irPara, useRota } from './estado/useRota.js';
+import { duplicar } from './lib/modelo.js';
+import { REGISTROS } from './lib/wiki.js';
+import BuscaGlobal from './componentes/BuscaGlobal.jsx';
 import Cabecalho from './componentes/Cabecalho.jsx';
-import EfeitosVHS from './componentes/EfeitosVHS.jsx';
-import Ficha from './componentes/Ficha.jsx';
-import ModoCombate from './componentes/ModoCombate.jsx';
-import LogTransmissao, { Entrada } from './componentes/LogTransmissao.jsx';
+import DialogoNovo from './componentes/DialogoNovo.jsx';
 import { DialogoExcluir, DialogoJSON, DialogoResetar } from './componentes/Dialogos.jsx';
+import EfeitosVHS from './componentes/EfeitosVHS.jsx';
+import LogTransmissao, { Entrada } from './componentes/LogTransmissao.jsx';
+import { Vazio } from './componentes/ui.jsx';
+import Combate from './modulos/Combate.jsx';
+import Fichas from './modulos/Fichas.jsx';
+import Investigacao from './modulos/Investigacao.jsx';
+import Locais from './modulos/Locais.jsx';
+import Painel from './modulos/Painel.jsx';
 
-const DIALOGOS = { json: DialogoJSON, resetar: DialogoResetar, excluir: DialogoExcluir };
+const DIALOGOS = { busca: BuscaGlobal, novo: DialogoNovo, json: DialogoJSON, resetar: DialogoResetar, excluir: DialogoExcluir };
+const MODULOS = { painel: Painel, fichas: Fichas, locais: Locais, evidencias: Investigacao, pistas: Investigacao, mural: Investigacao, cronologia: Investigacao, combate: Combate };
 
 /** Em telas sem o painel lateral, mostra a última rolagem por alguns segundos. */
 function UltimaRolagem({ aoAbrirLog }) {
@@ -36,34 +46,36 @@ function UltimaRolagem({ aoAbrirLog }) {
 }
 
 export default function App() {
-  const { ativa, vhs, ativar, criar } = useArquivo();
-  const [modo, setModo] = useState('consulta');
+  const { dados, vhs, incluir } = useArquivo();
+  const rota = useRota();
   const [dialogo, setDialogo] = useState(null);
   const [logAberto, setLogAberto] = useState(false);
   const Dialogo = DIALOGOS[dialogo];
+  const aberto = rota.tipo ? dados[REGISTROS[rota.tipo].chave].find((x) => x.id === rota.id) ?? null : null;
+  const Modulo = MODULOS[rota.tela];
 
   useEffect(() => {
-    if (!logAberto) return;
-    const esc = (e) => e.key === 'Escape' && setLogAberto(false);
-    document.addEventListener('keydown', esc);
-    return () => document.removeEventListener('keydown', esc);
-  }, [logAberto]);
+    const teclas = (e) => {
+      if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') { e.preventDefault(); setDialogo((d) => d ?? 'busca'); }
+      if (e.key === 'Escape') setLogAberto(false);
+    };
+    document.addEventListener('keydown', teclas);
+    return () => document.removeEventListener('keydown', teclas);
+  }, []);
+
+  const duplicarAberto = () => {
+    const { chave } = REGISTROS[rota.tipo];
+    const copia = duplicar(aberto, dados[chave]);
+    incluir(chave, copia);
+    irPara(`${rota.tipo}-${copia.id}`);
+  };
 
   return (
     <div className={`min-h-screen ${vhs ? 'vhs' : ''}`}>
-      <Cabecalho modo={modo} setModo={setModo} abrir={setDialogo} abrirLog={() => setLogAberto(true)} />
+      <Cabecalho rota={rota} aberto={aberto} abrir={setDialogo} abrirLog={() => setLogAberto(true)} duplicar={duplicarAberto} />
       <div className="mx-auto grid max-w-[1600px] items-start gap-4 px-3 py-4 sm:px-5 min-[1360px]:grid-cols-[minmax(0,1fr)_330px]">
         <main>
-          {modo === 'combate' ? (
-            <ModoCombate abrirFicha={(id) => { ativar(id); setModo('consulta'); }} />
-          ) : ativa ? (
-            <Ficha key={ativa.id} a={ativa} editando={modo === 'edicao'} />
-          ) : (
-            <div className="painel p-10 text-center">
-              <p className="titulo mb-4">Arquivo vazio</p>
-              <button className="btn btn-cheio" onClick={() => { criar(); setModo('edicao'); }}><Plus size={16} /> Nova ameaça</button>
-            </div>
-          )}
+          {rota.tipo && !aberto ? <Vazio>Este registro não existe mais. <a className="text-fosforo underline" href={`#${rota.tela}`}>Ver a lista</a></Vazio> : <Modulo rota={rota} aberto={aberto} />}
         </main>
         <div className="sticky top-4 hidden h-[calc(100vh-32px)] min-[1360px]:block"><LogTransmissao /></div>
       </div>
@@ -74,7 +86,7 @@ export default function App() {
         </div>
       )}
       {!logAberto && <UltimaRolagem aoAbrirLog={() => setLogAberto(true)} />}
-      {Dialogo && <Dialogo aoFechar={() => setDialogo(null)} />}
+      {Dialogo && <Dialogo aoFechar={() => setDialogo(null)} rota={rota} aberto={aberto} tela={rota.tela} />}
       {vhs && <EfeitosVHS />}
     </div>
   );

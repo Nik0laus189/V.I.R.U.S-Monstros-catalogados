@@ -1,7 +1,8 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useReducer, useState } from 'react';
 import { criarExemplos } from '../sistemas/exemplos.js';
-import { carregar, salvar } from '../lib/arquivo.js';
-import { duplicar, novaAmeaca, novoId } from '../lib/modelo.js';
+import { CHAVE, carregar, lerSalvo, salvar } from '../lib/arquivo.js';
+import { novoId } from '../lib/modelo.js';
+import { removerRegistro } from '../lib/wiki.js';
 import { lerCritico, lerTeste, rolarDano, rolarTeste } from '../lib/dados.js';
 import { obterSistema } from '../sistemas/index.js';
 
@@ -13,78 +14,61 @@ const LIMITE_LOG = 150;
 
 function inicial() {
   const salvo = carregar();
-  const ameacas = salvo?.ameacas ?? criarExemplos();
-  return {
-    ameacas,
-    ativaId: ameacas.some((a) => a.id === salvo?.ativaId) ? salvo.ativaId : ameacas[0]?.id ?? null,
-    log: (Array.isArray(salvo?.log) ? salvo.log : []).filter((x) => x && x.id && typeof x.titulo === 'string'),
-    rodada: Number(salvo?.rodada) || 1,
-    vhs: salvo?.vhs ?? true,
-    passado: [],
-    marca: null,
-  };
-}
-
-// Guarda o estado anterior das fichas. Digitação contínua no mesmo campo vira um passo só.
-function comHistorico(s, mudanca, marca) {
-  const agora = Date.now();
-  const mesma = marca && s.marca?.nome === marca && agora - s.marca.em < 1200;
-  const { ameacas, ativaId, rodada } = s;
-  return {
-    ...s, ...mudanca,
-    passado: mesma ? s.passado : [...s.passado, { ameacas, ativaId, rodada }].slice(-LIMITE_HISTORICO),
-    marca: marca ? { nome: marca, em: agora } : null,
-  };
+  return { dados: salvo?.dados ?? criarExemplos(), log: salvo?.log ?? [], vhs: salvo?.vhs ?? true, telaSegura: salvo?.telaSegura ?? false, passado: [], marca: null };
 }
 
 function redutor(s, a) {
   switch (a.tipo) {
-    case 'atualizar': {
-      const ameacas = s.ameacas.map((x) => (x.id === a.id ? a.fn(x) : x));
-      return comHistorico(s, { ameacas }, a.marca && `${a.id}:${a.marca}`);
+    case 'mudar': {
+      const dados = a.fn(s.dados);
+      if (dados === s.dados) return s;
+      // Digitação contínua no mesmo campo vira um passo só no Desfazer.
+      const agora = Date.now();
+      const mesma = a.marca && s.marca?.nome === a.marca && agora - s.marca.em < 1200;
+      return { ...s, dados, passado: mesma ? s.passado : [...s.passado, s.dados].slice(-LIMITE_HISTORICO), marca: a.marca ? { nome: a.marca, em: agora } : null };
     }
-    case 'todas':
-      return comHistorico(s, { ameacas: s.ameacas.map(a.fn), ...a.extra });
-    case 'nova': return comHistorico(s, { ameacas: [...s.ameacas, a.ameaca], ativaId: a.ameaca.id });
-    case 'excluir': {
-      const i = s.ameacas.findIndex((x) => x.id === a.id);
-      const ameacas = s.ameacas.filter((x) => x.id !== a.id);
-      return comHistorico(s, { ameacas, ativaId: ameacas[Math.min(i, ameacas.length - 1)]?.id ?? null });
-    }
-    case 'substituir': return comHistorico(s, { ameacas: a.ameacas, ativaId: a.ameacas[0]?.id ?? null, rodada: 1 });
-    case 'importar': {
-      const usados = new Set(s.ameacas.map((x) => x.id));
-      const novas = a.ameacas.map((x) => {
-        const id = usados.has(x.id) ? novoId() : x.id;
-        usados.add(id);
-        return { ...x, id };
-      });
-      return comHistorico(s, { ameacas: [...s.ameacas, ...novas], ativaId: novas[0].id });
-    }
-    case 'desfazer': {
-      const antes = s.passado.at(-1);
-      return antes ? { ...s, ...antes, passado: s.passado.slice(0, -1), marca: null } : s;
-    }
-    case 'ativar': return { ...s, ativaId: a.id };
-    case 'vhs': return { ...s, vhs: !s.vhs };
+    case 'desfazer': return s.passado.length ? { ...s, dados: s.passado.at(-1), passado: s.passado.slice(0, -1), marca: null } : s;
+    case 'recarregar': return { ...s, ...a.salvo, passado: [], marca: null };
+    case 'alternar': return { ...s, [a.chave]: !s[a.chave] };
     case 'log': return { ...s, log: [a.item, ...s.log].slice(0, LIMITE_LOG) };
     case 'limparLog': return { ...s, log: [] };
     default: return s;
   }
 }
 
+const aplicar = (mudanca, x) => (typeof mudanca === 'function' ? mudanca(x) : { ...x, ...mudanca });
+
 export function ArquivoProvider({ children }) {
   const [s, despachar] = useReducer(redutor, null, inicial);
   const [modDados, setModDados] = useState(0);
+  const [editando, setEditando] = useState(false);
   const [falhaAoSalvar, setFalha] = useState(false);
 
-  const { ameacas, ativaId, log, rodada, vhs } = s;
+  const { dados, log, vhs, telaSegura } = s;
   useEffect(() => {
-    const gravar = () => setFalha(!salvar({ ameacas, ativaId, log, rodada, vhs }));
+    const gravar = () => setFalha(!salvar({ dados, log, vhs, telaSegura }));
     const t = setTimeout(gravar, 200);
     window.addEventListener('pagehide', gravar);
     return () => { clearTimeout(t); window.removeEventListener('pagehide', gravar); };
-  }, [ameacas, ativaId, log, rodada, vhs]);
+  }, [dados, log, vhs, telaSegura]);
+
+  // Outra aba do app salvou: acompanha, para uma aba não apagar o trabalho da outra.
+  useEffect(() => {
+    const outraAba = (e) => {
+      const salvo = e.key === CHAVE && e.newValue && lerSalvo(e.newValue);
+      if (salvo) despachar({ tipo: 'recarregar', salvo });
+    };
+    window.addEventListener('storage', outraAba);
+    return () => window.removeEventListener('storage', outraAba);
+  }, []);
+
+  const mudarDados = useCallback((fn, marca) => despachar({ tipo: 'mudar', fn, marca }), []);
+  /** Muda um item de qualquer coleção (fichas, locais, evidencias, eventos, revelacoes, relogios). */
+  const mudarItem = useCallback((colecao, id, mudanca, marca) => {
+    mudarDados((d) => ({ ...d, [colecao]: d[colecao].map((x) => (x.id === id ? aplicar(mudanca, x) : x)) }), marca && `${id}:${marca}`);
+  }, [mudarDados]);
+  const incluir = useCallback((colecao, item) => mudarDados((d) => ({ ...d, [colecao]: [...d[colecao], item] })), [mudarDados]);
+  const retirar = useCallback((colecao, id) => mudarDados((d) => ({ ...d, [colecao]: d[colecao].filter((x) => x.id !== id) })), [mudarDados]);
 
   const registrar = useCallback((item) => {
     const completo = { id: novoId(), hora: new Date().toLocaleTimeString('pt-BR'), ...item };
@@ -92,9 +76,7 @@ export function ArquivoProvider({ children }) {
     return completo;
   }, []);
 
-  const atualizar = useCallback((id, mudanca, marca) => {
-    despachar({ tipo: 'atualizar', id, marca, fn: typeof mudanca === 'function' ? mudanca : (x) => ({ ...x, ...mudanca }) });
-  }, []);
+  const atualizar = useCallback((id, mudanca, marca) => mudarItem('fichas', id, mudanca, marca), [mudarItem]);
 
   const rolagens = useMemo(() => {
     const teste = (ameaca, titulo, params) => {
@@ -146,19 +128,15 @@ export function ArquivoProvider({ children }) {
   }, [modDados, registrar]);
 
   const valor = {
-    ...s, falhaAoSalvar, modDados, setModDados, rolar: rolagens, registrar, atualizar,
-    ativa: ameacas.find((a) => a.id === ativaId) ?? null,
+    dados, fichas: dados.fichas, log, vhs, telaSegura, falhaAoSalvar,
+    modDados, setModDados, editando, setEditando, rolar: rolagens, registrar,
+    mudarDados, mudarItem, incluir, retirar, atualizar,
     podeDesfazer: s.passado.length > 0,
     desfazer: () => despachar({ tipo: 'desfazer' }),
-    ativar: (id) => despachar({ tipo: 'ativar', id }),
-    alternarVhs: () => despachar({ tipo: 'vhs' }),
+    alternarVhs: () => despachar({ tipo: 'alternar', chave: 'vhs' }),
+    alternarTelaSegura: () => despachar({ tipo: 'alternar', chave: 'telaSegura' }),
     limparLog: () => despachar({ tipo: 'limparLog' }),
-    criar: () => despachar({ tipo: 'nova', ameaca: novaAmeaca({ nome: 'Nova ameaça' }) }),
-    duplicarAmeaca: (a) => despachar({ tipo: 'nova', ameaca: duplicar(a, ameacas) }),
-    excluir: (id) => despachar({ tipo: 'excluir', id }),
-    importar: (lista) => despachar({ tipo: 'importar', ameacas: lista }),
-    substituir: (lista) => despachar({ tipo: 'substituir', ameacas: lista }),
-    alterarTodas: (fn, extra) => despachar({ tipo: 'todas', fn, extra }),
+    excluir: (tipo, id) => mudarDados((d) => removerRegistro(d, tipo, id)),
   };
   return <Contexto.Provider value={valor}>{children}</Contexto.Provider>;
 }
